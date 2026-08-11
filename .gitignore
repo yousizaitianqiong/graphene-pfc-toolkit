@@ -8,6 +8,10 @@ polygr_figure
 polygr_figure.exe
 polygr_figure_samples
 polygr_figure_samples.exe
+polygr_gbmap
+polygr_gbmap.exe
+polygr_orient_gbmap
+polygr_orient_gbmap.exe
 *.dll
 *.log
 test-output/
@@ -18,3 +22,5 @@ test-output/
 *.xyz
 *.xy
 *.nh
+example/quick*.png
+__pycache__/

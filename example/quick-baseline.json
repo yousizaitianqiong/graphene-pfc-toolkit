@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "fixture": {
+    "inputs": [
+      "quick1.in",
+      "quick2.in"
+    ],
+    "seed": 34789847,
+    "grid": [
+      48,
+      48
+    ],
+    "finalStep": 20
+  },
+  "expected": {
+    "density": {
+      "count": 2304,
+      "min": -1.108914815,
+      "max": 0.5307384559,
+      "mean": -0.057549259874262466,
+      "rms": 0.37441634631056286
+    },
+    "xyz": {
+      "atomCount": 52,
+      "speciesHistogram": {
+        "C": 52
+      },
+      "coordinationHistogram": {
+        "3": 52
+      },
+      "ringSizeHistogram": {
+        "5": 30,
+        "6": 84,
+        "7": 42
+      },
+      "gbCount": 44,
+      "positionBounds": {
+        "x": [
+          0.2387325716,
+          11.3799330732
+        ],
+        "y": [
+          0.0832097111,
+          11.6500268756
+        ],
+        "z": [
+          0.0,
+          0.0
+        ]
+      }
+    }
+  },
+  "tolerances": {
+    "densitySummaryAbs": 1e-6,
+    "densityPointwiseMaxAbs": 1e-6,
+    "positionBoundsAbs": 1e-6,
+    "positionPointwiseMaxAbs": 1e-6
+  }
+}

@@ -4,9 +4,13 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   linux:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
 
@@ -20,23 +24,139 @@ jobs:
             libopenmpi-dev \
             openmpi-bin
 
+      - name: Record Linux toolchain
+        run: |
+          mkdir -p test-output
+          {
+            echo "os=$(grep PRETTY_NAME /etc/os-release | cut -d= -f2-)"
+            gcc --version | head -n 1
+            python3 --version
+            mpirun --version | head -n 1
+            dpkg-query -W -f='${Package}=${Version}\n' \
+              libfftw3-dev libfftw3-mpi-dev libopenmpi-dev openmpi-bin
+          } | tee test-output/linux-versions.txt
+
       - name: Build single-host and hybrid MPI programs
         run: |
           make CFLAGS="-O2 -std=c11 -Wall -Wextra -Wpedantic -Werror -fopenmp"
           make mpi CFLAGS="-O2 -std=c11 -Wall -Wextra -Wpedantic -Werror -fopenmp"
 
-      - name: Run single-host quick test
-        working-directory: example
+      - name: Run isolated CPU and two-rank MPI fixtures
         run: |
-          ../polygr quick1 quick2 --xyz quick.xyz --threads 2
-          test "$(head -n 1 quick.xyz)" -gt 0
-          grep -q 'Properties="id:I:1:species:S:1:pos:R:3:coordination:I:1:ring0:I:1:ring1:I:1:ring2:I:1:gb:I:1:Radius:R:1:Color:R:3"' quick.xyz
+          mkdir -p test-output/cpu test-output/mpi
+          cp example/quick1.in example/quick2.in test-output/cpu/
+          cp example/quick1.in example/quick2.in test-output/mpi/
+          (
+            cd test-output/cpu
+            ../../polygr quick1 quick2 --xyz quick.xyz --threads 2
+          )
+          (
+            cd test-output/mpi
+            mpirun -np 2 ../../polygr_mpi quick1 quick2 \
+              --xyz quick.xyz \
+              --threads 2
+          )
 
-      - name: Run two-rank hybrid MPI quick test
-        working-directory: example
+      - name: Verify scientific metrics and CPU/MPI equivalence
         run: |
-          mpirun -np 2 ../polygr_mpi quick1 quick2 \
-            --xyz quick-mpi.xyz \
-            --threads 2
-          test "$(head -n 1 quick-mpi.xyz)" -gt 0
-          grep -q 'Properties="id:I:1:species:S:1:pos:R:3:coordination:I:1:ring0:I:1:ring1:I:1:ring2:I:1:gb:I:1:Radius:R:1:Color:R:3"' quick-mpi.xyz
+          python3 scripts/verify_quick.py \
+            --baseline example/quick-baseline.json \
+            --xyz test-output/cpu/quick.xyz \
+            --density test-output/cpu/quick2-t-20.dat \
+            --compare-xyz test-output/mpi/quick.xyz \
+            --compare-density test-output/mpi/quick2-t-20.dat \
+            --report test-output/verification-linux.json
+
+      - name: Upload Linux diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: polygr-linux-failure
+          path: test-output
+          if-no-files-found: ignore
+
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: msys2/setup-msys2@v2
+        id: msys2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-fftw
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Record Windows toolchain
+        shell: pwsh
+        env:
+          MSYS2_LOCATION: ${{ steps.msys2.outputs.msys2-location }}
+        run: |
+          New-Item -ItemType Directory -Path test-output -Force | Out-Null
+          $gcc = Join-Path $env:MSYS2_LOCATION "ucrt64\bin\gcc.exe"
+          $fftw = Join-Path $env:MSYS2_LOCATION "ucrt64\bin\fftw-wisdom.exe"
+          @(
+            "os=$((Get-CimInstance Win32_OperatingSystem).Caption)"
+            "version=$((Get-CimInstance Win32_OperatingSystem).Version)"
+            "gcc=$(& $gcc --version | Select-Object -First 1)"
+            "fftw=$(& $fftw --version 2>&1 | Select-Object -First 1)"
+            "python=$(python --version 2>&1)"
+          ) | Set-Content -LiteralPath test-output\windows-versions.txt -Encoding utf8
+          Get-Content -LiteralPath test-output\windows-versions.txt
+
+      - name: Build warning-free Windows programs
+        shell: pwsh
+        env:
+          MSYS2_LOCATION: ${{ steps.msys2.outputs.msys2-location }}
+        run: .\build-windows.ps1
+
+      - name: Run isolated one-thread and two-thread fixtures
+        shell: pwsh
+        run: |
+          $root = (Get-Location).Path
+          foreach ($name in @("threads-1", "threads-2")) {
+            $directory = Join-Path $root "test-output\$name"
+            New-Item -ItemType Directory -Path $directory -Force | Out-Null
+            Copy-Item example\quick1.in, example\quick2.in -Destination $directory
+          }
+          Push-Location test-output\threads-1
+          try {
+            & "$root\polygr.exe" quick1 quick2 --xyz quick.xyz --threads 1
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } finally {
+            Pop-Location
+          }
+          Push-Location test-output\threads-2
+          try {
+            & "$root\polygr.exe" quick1 quick2 --xyz quick.xyz --threads 2
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } finally {
+            Pop-Location
+          }
+
+      - name: Verify scientific metrics and thread-count equivalence
+        shell: pwsh
+        run: |
+          python scripts\verify_quick.py `
+            --baseline example\quick-baseline.json `
+            --xyz test-output\threads-1\quick.xyz `
+            --density test-output\threads-1\quick2-t-20.dat `
+            --compare-xyz test-output\threads-2\quick.xyz `
+            --compare-density test-output\threads-2\quick2-t-20.dat `
+            --report test-output\verification-windows.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload Windows diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: polygr-windows-failure
+          path: test-output
+          if-no-files-found: ignore

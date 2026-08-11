@@ -1,13 +1,14 @@
 $ErrorActionPreference = "Stop"
 
-$msys = "C:\msys64\ucrt64"
+$msysRoot = if ($env:MSYS2_LOCATION) { $env:MSYS2_LOCATION } else { "C:\msys64" }
+$msys = Join-Path $msysRoot "ucrt64"
 $gcc = Join-Path $msys "bin\gcc.exe"
 if (-not (Test-Path $gcc)) {
     throw "MSYS2 UCRT64 GCC was not found at $gcc"
 }
 
 $env:PATH = "$(Join-Path $msys 'bin');$env:PATH"
-& $gcc -O3 -std=c11 -Wall -Wextra -fopenmp `
+& $gcc -O3 -std=c11 -Wall -Wextra -Wpedantic -Werror -fopenmp `
     -I"$msys\include" "src\polygr.c" "src\xyz.c" "src\field_image.c" `
     -L"$msys\lib" -lfftw3_omp -lfftw3 -lm `
     -o "polygr.exe"
@@ -15,7 +16,7 @@ if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
 
-& $gcc -O3 -std=c11 -Wall -Wextra `
+& $gcc -O3 -std=c11 -Wall -Wextra -Wpedantic -Werror `
     -I"$msys\include" "src\figure.c" "src\field_image.c" `
     -L"$msys\lib" -lm -lgdi32 `
     -o "polygr_figure.exe"
@@ -23,7 +24,7 @@ if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
 
-& $gcc -O3 -std=c11 -Wall -Wextra `
+& $gcc -O3 -std=c11 -Wall -Wextra -Wpedantic -Werror `
     -I"$msys\include" "src\figure_samples.c" `
     -L"$msys\lib" -lm `
     -o "polygr_figure_samples.exe"
@@ -31,7 +32,7 @@ if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
 
-& $gcc -O3 -std=c11 -Wall -Wextra `
+& $gcc -O3 -std=c11 -Wall -Wextra -Wpedantic -Werror `
     -I"$msys\include" "src\gbmap.c" "src\field_image.c" `
     -L"$msys\lib" -lm `
     -o "polygr_gbmap.exe"
@@ -39,7 +40,7 @@ if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
 
-& $gcc -O3 -std=c11 -Wall -Wextra `
+& $gcc -O3 -std=c11 -Wall -Wextra -Wpedantic -Werror `
     -I"$msys\include" "src\orient_gbmap.c" "src\field_image.c" `
     -L"$msys\lib" -lm `
     -o "polygr_orient_gbmap.exe"
