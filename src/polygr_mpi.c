@@ -79,13 +79,11 @@ struct Relaxation {
 // seeds the deterministic random number generator identically on every rank
 void seed_rngs(struct Relaxation *relaxation, FILE *input) {
 	unsigned long long seed = 0;
-	if(relaxation->id == 0) {
-		if(fscanf(input, " %llu", &seed) != 1) {
-			fprintf(stderr, "Invalid input for random number generator seed!\n");
-			MPI_Abort(MPI_COMM_WORLD, 1);
-		}
-		if(seed == 0) seed = (unsigned long long)time(NULL);
+	if(fscanf(input, " %llu", &seed) != 1) {
+		fprintf(stderr, "Invalid input for random number generator seed!\n");
+		MPI_Abort(MPI_COMM_WORLD, 1);
 	}
+	if(relaxation->id == 0 && seed == 0) seed = (unsigned long long)time(NULL);
 	MPI_Bcast(&seed, 1, MPI_UNSIGNED_LONG_LONG, 0, MPI_COMM_WORLD);
 	polygr_rng_seed(&rng, (uint64_t)seed);
 }
