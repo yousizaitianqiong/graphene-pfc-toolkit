@@ -32,12 +32,12 @@ ORIENT_GBMAP_SRC := src/orient_gbmap.c src/field_image.c
 
 all: $(BIN) $(FIGURE_BIN) $(SAMPLE_BIN) $(GBMAP_BIN) $(ORIENT_GBMAP_BIN)
 
-$(BIN): $(SRC)
+$(BIN): $(SRC) src/deterministic_rng.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(SRC) $(LDFLAGS) $(LDLIBS) -o $@
 
 mpi: $(MPI_BIN)
 
-$(MPI_BIN): $(MPI_SRC)
+$(MPI_BIN): $(MPI_SRC) src/deterministic_rng.h
 	$(MPICC) $(CPPFLAGS) $(CFLAGS) $(MPI_SRC) $(LDFLAGS) $(MPI_LDLIBS) -o $@
 
 cuda: $(CUDA_BIN)

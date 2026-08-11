@@ -12,10 +12,13 @@
 #include <string.h>
 #include <time.h>
 
+#include "deterministic_rng.h"
 #include "field_image.h"
 #include "xyz.h"
 
 #define PI 3.141592653589793238462643383279502884
+
+static PolygrRng rng = {UINT64_C(1), UINT64_C(0)};
 
 typedef struct {
     char name[128];
@@ -112,11 +115,11 @@ static void clear_arrays(Arrays *arrays) {
 }
 
 static void seed_rng(FILE *input) {
-    unsigned int seed;
-    if (fscanf(input, " %u", &seed) != 1) {
+    unsigned long long seed;
+    if (fscanf(input, " %llu", &seed) != 1) {
         die("Invalid random seed.");
     }
-    srand(seed == 0 ? (unsigned int)time(NULL) : seed);
+    polygr_rng_seed(&rng, seed == 0 ? (uint64_t)time(NULL) : (uint64_t)seed);
 }
 
 static void configure_output(Output *output, FILE *input) {
@@ -154,10 +157,14 @@ static double one_mode(double x0, double y0, double lattice, double theta) {
 
 static void random_state(Arrays *arrays, double density, double amplitude) {
     int stride = 2 * arrays->wc;
+    uint64_t start = polygr_rng_reserve(
+        &rng, (uint64_t)arrays->w * (uint64_t)arrays->h);
     for (int y = 0; y < arrays->h; ++y) {
         for (int x = 0; x < arrays->w; ++x) {
+            uint64_t index = start + (uint64_t)y * (uint64_t)arrays->w +
+                             (uint64_t)x;
             arrays->q[(size_t)y * stride + x] =
-                density + amplitude * ((double)rand() / RAND_MAX - 0.5);
+                density + amplitude * (polygr_rng_at(&rng, index) - 0.5);
         }
     }
 }
@@ -171,10 +178,12 @@ static void polycrystalline_state(Arrays *arrays, double dx, double dy,
     }
     double *grains =
         checked_malloc((size_t)grain_count * 3 * sizeof(*grains));
+    uint64_t start = polygr_rng_reserve(&rng, (uint64_t)grain_count * 3);
     for (int grain = 0; grain < grain_count; ++grain) {
-        grains[3 * grain] = (double)rand() / RAND_MAX * arrays->w;
-        grains[3 * grain + 1] = (double)rand() / RAND_MAX * arrays->h;
-        grains[3 * grain + 2] = 2.0 * PI * rand() / RAND_MAX;
+        uint64_t offset = start + (uint64_t)grain * 3;
+        grains[3 * grain] = polygr_rng_at(&rng, offset) * arrays->w;
+        grains[3 * grain + 1] = polygr_rng_at(&rng, offset + 1) * arrays->h;
+        grains[3 * grain + 2] = 2.0 * PI * polygr_rng_at(&rng, offset + 2);
     }
 
     int stride = 2 * arrays->wc;
@@ -236,8 +245,8 @@ static void island_state(Arrays *arrays, double dx, double dy, double lattice,
     int max_attempts = grain_count * 700;
     while (placed < grain_count && attempts < max_attempts) {
         ++attempts;
-        double gx = (double)rand() / RAND_MAX * arrays->w;
-        double gy = (double)rand() / RAND_MAX * arrays->h;
+        double gx = polygr_rng_next(&rng) * arrays->w;
+        double gy = polygr_rng_next(&rng) * arrays->h;
         int accepted = 1;
         for (int grain = 0; grain < placed; ++grain) {
             double rx = gx - grains[3 * grain];
@@ -256,7 +265,8 @@ static void island_state(Arrays *arrays, double dx, double dy, double lattice,
         }
         grains[3 * placed] = gx;
         grains[3 * placed + 1] = gy;
-        grains[3 * placed + 2] = PI / 3.0 * rand() / RAND_MAX - PI / 6.0;
+        grains[3 * placed + 2] =
+            PI / 3.0 * polygr_rng_next(&rng) - PI / 6.0;
         ++placed;
     }
     if (placed < grain_count) {

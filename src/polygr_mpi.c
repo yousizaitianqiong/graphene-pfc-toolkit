@@ -16,10 +16,13 @@
 #include <string.h>
 #include <time.h>
 
+#include "deterministic_rng.h"
 #include "field_image.h"
 #include "xyz.h"
 
 #define pi 3.14159265358979323846264338327
+
+static PolygrRng rng = {UINT64_C(1), UINT64_C(0)};
 
 // contains stuff related to output
 struct Output {
@@ -73,25 +76,18 @@ struct Relaxation {
 	int T_optimize;		// interval for calculation box optimization
 };
 
-// seeds processes' random number generators
+// seeds the deterministic random number generator identically on every rank
 void seed_rngs(struct Relaxation *relaxation, FILE *input) {
-	int seed;								// seed for next process
-	// seed for 0th process from input file
-	if(fscanf(input, " %d", &seed) != 1) {
-		printf("Invalid input for random number generator seed!\n");
-		exit(1);
-	}
+	unsigned long long seed = 0;
 	if(relaxation->id == 0) {
-		if(seed == 0) srand(time(NULL));	// random seed
-		else srand(seed);					// user-specified seed
-		seed = rand();						// sample new seed for next process
+		if(fscanf(input, " %llu", &seed) != 1) {
+			fprintf(stderr, "Invalid input for random number generator seed!\n");
+			MPI_Abort(MPI_COMM_WORLD, 1);
+		}
+		if(seed == 0) seed = (unsigned long long)time(NULL);
 	}
-	else {
-		MPI_Recv(&seed, 1, MPI_INT, relaxation->id-1, 0, MPI_COMM_WORLD, MPI_STATUS_IGNORE);	// receive from previous
-		srand(seed);																			// seed
-		seed = rand();																			// new seed for next
-	}
-	if(relaxation->id != relaxation->ID-1) MPI_Send(&seed, 1, MPI_INT, relaxation->id+1, 0, MPI_COMM_WORLD);	// send to next
+	MPI_Bcast(&seed, 1, MPI_UNSIGNED_LONG_LONG, 0, MPI_COMM_WORLD);
+	polygr_rng_seed(&rng, (uint64_t)seed);
 }
 
 // configures arrays and FFTW plans
@@ -159,11 +155,15 @@ void configure_relaxation(struct Relaxation *relaxation, FILE *input) {
 void random_state(struct Arrays *arrays, double p, double A) {
 	int Wp = 2*(arrays->W/2+1);
 	int w, h, k;
+	uint64_t start = polygr_rng_reserve(
+		&rng, (uint64_t)arrays->W*(uint64_t)arrays->H);
 	for(h = 0; h < arrays->lH; h++) {
 		k = Wp*h;
 		for(w = 0; w < arrays->W; w++) {
 			// average + amplitude * random from U(-0.5, 0.5)
-			arrays->q[k+w] = p+A*((double)rand()/RAND_MAX-0.5);
+			uint64_t global = (uint64_t)(arrays->lh0+h)*(uint64_t)arrays->W+
+				(uint64_t)w;
+			arrays->q[k+w] = p+A*(polygr_rng_at(&rng, start+global)-0.5);
 		}
 	}
 }
@@ -197,11 +197,13 @@ void polycrystalline_state(struct Arrays *arrays, double dx, double dy, double l
 	}
 	int w, h, gh, k, n, id;
 	MPI_Comm_rank(MPI_COMM_WORLD, &id);
+	uint64_t start = polygr_rng_reserve(&rng, (uint64_t)N*3);
 	if(id == 0) {						   // 0th process samples crystallites
 		for(n = 0; n < N; n++) {
-			crystallites[3*n] = (double)rand()/RAND_MAX*arrays->W;
-			crystallites[3*n+1] = (double)rand()/RAND_MAX*arrays->H;
-			crystallites[3*n+2] = 2.0*pi*rand()/RAND_MAX;
+			uint64_t offset = start+(uint64_t)n*3;
+			crystallites[3*n] = polygr_rng_at(&rng, offset)*arrays->W;
+			crystallites[3*n+1] = polygr_rng_at(&rng, offset+1)*arrays->H;
+			crystallites[3*n+2] = 2.0*pi*polygr_rng_at(&rng, offset+2);
 		}
 	}
 	// broadcasted to other processes
