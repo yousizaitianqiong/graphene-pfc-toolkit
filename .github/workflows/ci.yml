@@ -67,6 +67,13 @@ jobs:
             --compare-density test-output/mpi/quick2-t-20.dat \
             --report test-output/verification-linux.json
 
+          python3 scripts/compare_density.py \
+            --reference test-output/cpu/quick1-t-20.dat \
+            --candidate test-output/mpi/quick1-t-20.dat \
+            --max-abs-tolerance 1e-8 \
+            --fraction-digits 9 \
+            --report test-output/state-equivalence-linux.json
+
       - name: Upload Linux diagnostics on failure
         if: failure()
         uses: actions/upload-artifact@v4

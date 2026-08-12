@@ -363,7 +363,7 @@ void write_state(struct Arrays *arrays, struct Relaxation *relaxation, struct Ou
 			for(h = 0; h < arrays->lH; h++) {
 				k = Wp*h;
 				for(w = 0; w < arrays->W; w++) {
-					fprintf(file, "%e\n", arrays->q[k+w]);
+					fprintf(file, "%.9e\n", arrays->q[k+w]);
 				}
 			}
 			fclose(file);		// close file stream

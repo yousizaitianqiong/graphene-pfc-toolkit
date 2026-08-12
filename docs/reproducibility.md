@@ -66,6 +66,10 @@ python3 scripts/verify_quick.py \
   --compare-density test-output/mpi/quick2-t-20.dat
 ```
 
+Linux CI 还会逐点比较 CPU 与 MPI 第一阶段写出的 `quick1-t-20.dat`，使用
+`1e-8` 最大绝对误差门槛，并验证每个值符合小数点后 9 位科学计数法。状态文件
+统一该精度，避免第二阶段重新载入时因后端输出格式不同而累积额外量化误差。
+
 ## 科学指标
 
 机器可读基线位于 [`example/quick-baseline.json`](../example/quick-baseline.json)。核心指标如下：
