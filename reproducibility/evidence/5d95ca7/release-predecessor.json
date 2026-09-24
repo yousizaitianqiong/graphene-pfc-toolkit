@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "evidenceType": "predecessor-correctness-summary",
+  "repository": "yousizaitianqiong/polygr-pfc",
+  "branch": "codex/polygr-mpi-state-precision",
+  "commit": "5d95ca75c45448cbbb2a85831a58287fef7ae261",
+  "tree": "e6360ce17d0d476bb6f354efd1b54c21ef77ab63",
+  "source": "A locally retained and previously validated engineering candidate; detailed private scheduler records are intentionally excluded.",
+  "ci": {
+    "workflowRun": "https://github.com/yousizaitianqiong/polygr-pfc/actions/runs/31627661789",
+    "linux": "passed",
+    "windows": "passed"
+  },
+  "mediumFixture": {
+    "inputs": {
+      "medium1.in": "0c4e016f8fcf382528accd0b41884504d7f680881c1531e8855e538f59614dcf",
+      "medium2.in": "e59168d92ddba160c4404177f61abeae90b0b1eab8381aaae8a21b665028e81b"
+    },
+    "seed": 34789847,
+    "timedRunsPerConfiguration": 3,
+    "verifiedOutputSets": 20,
+    "densityMaxAbs": 2e-9,
+    "coordinateMaxAbs": 2e-10,
+    "discreteFieldMismatches": 0,
+    "tolerance": 1e-6
+  },
+  "limitations": [
+    "This summary predates the derived release commit and does not replace release-commit validation.",
+    "The measurements establish numerical correctness only and do not establish a speedup.",
+    "Private account, host, scheduler identifiers, paths, raw outputs, and logs are not included."
+  ]
+}

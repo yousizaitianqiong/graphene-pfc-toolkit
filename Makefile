@@ -28,9 +28,11 @@ SAMPLE_SRC := src/figure_samples.c
 GBMAP_SRC := src/gbmap.c src/field_image.c
 ORIENT_GBMAP_SRC := src/orient_gbmap.c src/field_image.c
 
-.PHONY: all mpi cuda clean
+.PHONY: all mpi cuda tools clean
 
-all: $(BIN) $(FIGURE_BIN) $(SAMPLE_BIN) $(GBMAP_BIN) $(ORIENT_GBMAP_BIN)
+all: $(BIN)
+
+tools: $(FIGURE_BIN) $(SAMPLE_BIN) $(GBMAP_BIN) $(ORIENT_GBMAP_BIN)
 
 $(BIN): $(SRC) src/deterministic_rng.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(SRC) $(LDFLAGS) $(LDLIBS) -o $@

@@ -74,6 +74,9 @@ jobs:
             --fraction-digits 9 \
             --report test-output/state-equivalence-linux.json
 
+      - name: Test CPU/MPI output comparator
+        run: python3 -m unittest discover -s tests -p 'test_*.py'
+
       - name: Upload Linux diagnostics on failure
         if: failure()
         uses: actions/upload-artifact@v4
@@ -158,7 +161,12 @@ jobs:
             --compare-xyz test-output\threads-2\quick.xyz `
             --compare-density test-output\threads-2\quick2-t-20.dat `
             --report test-output\verification-windows.json
+
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Test CPU/MPI output comparator
+        shell: pwsh
+        run: python -m unittest discover -s tests -p 'test_*.py'
 
       - name: Upload Windows diagnostics on failure
         if: failure()

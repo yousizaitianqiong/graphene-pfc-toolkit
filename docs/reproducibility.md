@@ -5,7 +5,7 @@
 ## 固定版本
 
 - 上游：`abhpc/polygr-pfc@5c61484bab8c8e0fb84a3d9ca012df858645557c`
-- 本 fork 基线：`yousizaitianqiong/polygr-pfc@be84437202fcdba57f1876553cad508c64171c77`
+- 派生项目代码基线：`yousizaitianqiong/polygr-pfc@5d95ca75c45448cbbb2a85831a58287fef7ae261`；发布仓库计划为 `yousizaitianqiong/graphene-pfc-toolkit`
 - 输入：`example/quick1.in`、`example/quick2.in`
 - 随机种子：`34789847`
 - 网格：`48 × 48`
@@ -89,3 +89,26 @@ Linux CI 还会逐点比较 CPU 与 MPI 第一阶段写出的 `quick1-t-20.dat`�
 ## CUDA 边界
 
 `polygr_cuda` 只标记为 experimental。除非补齐同一 fixture 的 CPU/CUDA 逐点密度、原子拓扑与坐标等价验证，否则不得宣称 CUDA 加速结果正确，也不得只用运行时间或图片相似作为正确性证据。
+
+## Medium CPU/MPI 验证
+
+`example/medium1.in` 和 `example/medium2.in` 固定 seed `34789847`，输入 SHA-256 分别为：
+
+- `medium1.in`：`0c4e016f8fcf382528accd0b41884504d7f680881c1531e8855e538f59614dcf`
+- `medium2.in`：`e59168d92ddba160c4404177f61abeae90b0b1eab8381aaae8a21b665028e81b`
+
+在集群上逐级执行 CPU 单 rank、单节点 4 ranks × 8 threads、双节点 4 ranks/node × 8 threads。每个配置以独立工作目录运行两阶段输入并保存退出码。此矩阵用于检查求解器结果，不据此宣称加速。
+
+将 CPU 单线程输出作为参考，把其他配置的最终密度文件与 Extended XYZ 一并传给 `scripts/compare_runs.py`：
+
+```bash
+python3 scripts/compare_runs.py \
+  --reference-density cpu-t1/medium2-t-200.dat \
+  --reference-xyz cpu-t1/medium.xyz \
+  --candidate-density mpi-r4-t8/medium2-t-200.dat \
+  --candidate-xyz mpi-r4-t8/medium.xyz \
+  --tolerance 1e-6 \
+  --report mpi-r4-t8/comparison.json
+```
+
+验收条件为 density/坐标逐点最大绝对误差不超过 `1e-6`，离散原子字段差异为 0。提交证据前需检查作业退出码，并对输入、程序提交、验证 JSON 和脱敏日志计算 SHA-256。此前 `5d95ca7` 分支的快速与 medium 验证摘要保存在 [`reproducibility/evidence/5d95ca7/release-predecessor.json`](../reproducibility/evidence/5d95ca7/release-predecessor.json)；它是前序提交证据，不能替代当前发布提交的重跑。
