@@ -51,12 +51,21 @@ cp example/medium1.in example/medium2.in "$run_dir/"
 )
 ```
 
-For MPI, build with `make mpi` and launch using the MPI configuration supported
-by your site:
+For MPI, build with `make mpi`. Start from the repository root on a filesystem
+shared by all ranks. Each run writes its checkpoints and `medium-mpi.xyz` to a
+new directory under `test-output/`. Use the MPI launcher supported by your site.
 
 ```bash
-mpirun -np 4 "$repo_root/scripts/run_two_stage.sh" \
-  "$repo_root/polygr_mpi" medium1 medium2 --xyz medium-mpi.xyz --threads 1
+(
+  set -e
+  repo_root="$PWD"
+  mkdir -p test-output
+  mpi_dir=$(mktemp -d "$repo_root/test-output/mpi.XXXXXX")
+  cp example/medium1.in example/medium2.in "$mpi_dir/"
+  cd "$mpi_dir"
+  mpirun -np 4 "$repo_root/scripts/run_two_stage.sh" \
+    "$repo_root/polygr_mpi" medium1 medium2 --xyz medium-mpi.xyz --threads 1
+)
 ```
 
 The sample input files use fixed seed `34789847`. See
