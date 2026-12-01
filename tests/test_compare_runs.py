@@ -80,5 +80,60 @@ class CompareRunsTests(unittest.TestCase):
         self.assertEqual(report["comparison"]["xyzDiscreteMismatchCount"], 1)
 
 
+class ToleranceTests(unittest.TestCase):
+    def test_comparison_flags_reject_invalid_limits(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "ref.dat").write_text("0\n", encoding="utf-8")
+            (root / "other.dat").write_text("1\n", encoding="utf-8")
+            (root / "atom.xyz").write_text(
+                f"1\n{PROPERTIES}\n1 C 0 0 0 3 6 6 6 0 1 0 0 0\n", encoding="utf-8"
+            )
+            commands = (
+                ("compare_density.py", "--max-abs-tolerance",
+                 ["--reference", "ref.dat", "--candidate", "other.dat"]),
+                ("compare_runs.py", "--tolerance",
+                 ["--reference-density", "ref.dat", "--candidate-density", "other.dat",
+                  "--reference-xyz", "atom.xyz", "--candidate-xyz", "atom.xyz"]),
+            )
+            for script, flag, inputs in commands:
+                for limit in ("nan", "inf", "-inf", "1e999", "-1"):
+                    with self.subTest(script=script, limit=limit):
+                        report = root / f"{script}-{limit}.json"
+                        proc = subprocess.run(
+                            [sys.executable, str(REPOSITORY / "scripts" / script), *inputs,
+                             f"{flag}={limit}", "--report", str(report)],
+                            cwd=root, capture_output=True,
+                        )
+                        self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+                        self.assertIn(flag.encode(), proc.stderr)
+                        self.assertFalse(report.exists())
+
+    def test_quick_rejects_invalid_declared_tolerances(self):
+        source = (REPOSITORY / "example" / "quick-baseline.json").read_text(encoding="utf-8")
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for field in json.loads(source)["tolerances"]:
+                baseline = json.loads(source)
+                baseline["tolerances"][field] = "LIMIT"
+                template = json.dumps(baseline)
+                # Insert JSON literals verbatim so 1e999 reaches the float parser.
+                for literal in ("1e999", "-1", "true", "false"):
+                    with self.subTest(field=field, literal=literal):
+                        text = template.replace('"LIMIT"', literal)
+                        (root / "baseline.json").write_text(text, encoding="utf-8")
+                        proc = subprocess.run(
+                            [sys.executable, str(REPOSITORY / "scripts" / "verify_quick.py"),
+                             "--baseline", "baseline.json", "--xyz", "unused.xyz",
+                             "--density", "unused.dat", "--report", "report.json"],
+                            cwd=root, capture_output=True,
+                        )
+                        self.assertNotEqual(proc.returncode, 0)
+                        self.assertIn(field.encode(), proc.stderr)
+                        self.assertNotIn(b"Traceback", proc.stderr)
+                        self.assertFalse(proc.stdout)
+                        self.assertFalse((root / "report.json").exists())
+
+
 if __name__ == "__main__":
     unittest.main()

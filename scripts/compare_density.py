@@ -17,7 +17,10 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--max-abs-tolerance", type=float, required=True)
     parser.add_argument("--fraction-digits", type=int)
     parser.add_argument("--report", type=Path)
-    return parser.parse_args()
+    args = parser.parse_args()
+    if not 0 <= args.max_abs_tolerance < math.inf:
+        parser.error("--max-abs-tolerance must be finite and non-negative")
+    return args
 
 
 def read_density(path: Path, fraction_digits: int | None) -> list[float]:
