@@ -8,7 +8,13 @@ import json
 from pathlib import Path
 from typing import Any
 
-from verify_quick import compare_backends, read_density, read_xyz
+from verify_quick import (
+    InvalidTolerance,
+    absolute_tolerance,
+    compare_backends,
+    read_density,
+    read_xyz,
+)
 
 
 def compare_runs(
@@ -18,6 +24,7 @@ def compare_runs(
     candidate_xyz: Path,
     tolerance: float,
 ) -> dict[str, Any]:
+    tolerance = absolute_tolerance(tolerance, "--tolerance")
     reference_values = read_density(reference_density)
     _, reference_atoms = read_xyz(reference_xyz)
     candidate_values = read_density(candidate_density)
@@ -71,16 +78,16 @@ def main() -> int:
     parser.add_argument("--tolerance", type=float, default=1e-6)
     parser.add_argument("--report", type=Path)
     args = parser.parse_args()
-    if args.tolerance < 0:
-        parser.error("--tolerance must be non-negative")
-
-    report = compare_runs(
-        args.reference_density,
-        args.reference_xyz,
-        args.candidate_density,
-        args.candidate_xyz,
-        args.tolerance,
-    )
+    try:
+        report = compare_runs(
+            args.reference_density,
+            args.reference_xyz,
+            args.candidate_density,
+            args.candidate_xyz,
+            args.tolerance,
+        )
+    except InvalidTolerance as exc:
+        parser.error(str(exc))
     output = json.dumps(report, indent=2) + "\n"
     if args.report:
         args.report.parent.mkdir(parents=True, exist_ok=True)

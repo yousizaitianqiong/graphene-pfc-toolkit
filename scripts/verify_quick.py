@@ -18,6 +18,22 @@ EXPECTED_PROPERTIES = (
 )
 
 
+class InvalidTolerance(ValueError):
+    """An absolute error limit cannot be applied to the comparison."""
+
+
+def absolute_tolerance(value: str | float, name: str) -> float:
+    if isinstance(value, bool):
+        raise InvalidTolerance(f"{name} requires a number (received a boolean)")
+    try:
+        limit = float(value)
+        if 0 <= limit < math.inf:
+            return limit
+    except (TypeError, ValueError, OverflowError):
+        pass
+    raise InvalidTolerance(f"{name} must be a finite, non-negative number")
+
+
 @dataclass(frozen=True)
 class Atom:
     atom_id: int
@@ -240,6 +256,18 @@ def main() -> int:
     if baseline.get("schemaVersion") != 1:
         raise ValueError("不支持的基线 schemaVersion")
 
+    declared = baseline["tolerances"]
+    limits = declared.copy()
+    for key in (
+        "densitySummaryAbs", "positionBoundsAbs", "densityPointwiseMaxAbs", "positionPointwiseMaxAbs"
+    ):
+        if key in declared:
+            try:
+                limits[key] = absolute_tolerance(declared[key], key)
+            except InvalidTolerance as exc:
+                raise SystemExit(str(exc)) from None
+    baseline["tolerances"] = limits
+
     primary_density = read_density(args.density)
     _, primary_atoms = read_xyz(args.xyz)
     primary_summary = {
@@ -273,7 +301,7 @@ def main() -> int:
         },
         "primary": primary_summary,
         "comparison": comparison,
-        "tolerances": baseline["tolerances"],
+        "tolerances": declared,
         "errors": errors,
     }
     output = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
