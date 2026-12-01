@@ -98,7 +98,7 @@ __global__ static void update_operators_kernel(
     double dkx = 2.0 * PI / (dx * w);
     double dky = 2.0 * PI / (dy * h);
     double kx = x * dkx;
-    double ky = (y < h / 2 ? y : y - h) * dky;
+    double ky = (y <= (h - 1) / 2 ? y : y - h) * dky;
     double k2 = kx * kx + ky * ky;
     double one_minus_k2 = 1.0 - k2;
     double linear = alpha + beta * one_minus_k2 * one_minus_k2;
@@ -155,7 +155,7 @@ __global__ static void spectral_factor_kernel(cufftDoubleComplex *q, int w,
     double dkx = 2.0 * PI / (dx * w);
     double dky = 2.0 * PI / (dy * h);
     double kx = x * dkx;
-    double ky = (y < h / 2 ? y : y - h) * dky;
+    double ky = (y <= (h - 1) / 2 ? y : y - h) * dky;
     double factor = 1.0 - kx * kx - ky * ky;
     factor *= factor;
     q[i].x *= factor;

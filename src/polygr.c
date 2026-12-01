@@ -429,7 +429,7 @@ static void update_operators(Arrays *arrays, const Model *model,
     for (int y = 0; y < arrays->h; ++y) {
         for (int x = 0; x < arrays->wc; ++x) {
             double kx = x * dkx;
-            double ky = (y < arrays->h / 2 ? y : y - arrays->h) * dky;
+            double ky = (y <= (arrays->h - 1) / 2 ? y : y - arrays->h) * dky;
             double k2 = kx * kx + ky * ky;
             double one_minus_k2 = 1.0 - k2;
             double linear =
@@ -471,7 +471,7 @@ static void calculate_properties(Arrays *arrays, const Model *model,
     for (int y = 0; y < arrays->h; ++y) {
         for (int x = 0; x < arrays->wc; ++x) {
             double kx = x * dkx;
-            double ky = (y < arrays->h / 2 ? y : y - arrays->h) * dky;
+            double ky = (y <= (arrays->h - 1) / 2 ? y : y - arrays->h) * dky;
             double factor = 1.0 - kx * kx - ky * ky;
             factor *= factor;
             size_t index = (size_t)y * arrays->wc + x;

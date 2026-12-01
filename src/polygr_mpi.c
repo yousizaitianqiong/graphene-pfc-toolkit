@@ -406,7 +406,7 @@ void update_AB(struct Arrays *arrays, struct Model *model, struct Relaxation *re
 		kx2 *= kx2;										// kx^2
 		k = arrays->H*w;
 		for(h = 0; h < arrays->H; h++) {
-			if(h < arrays->H/2) ky = h*dky;				// upper half negative ky-values
+			if(h <= (arrays->H-1)/2) ky = h*dky;				// upper half negative ky-values
 			else ky = (h-arrays->H)*dky;
 			k2 = kx2+ky*ky;								// k^2
 			d2 = (1.0-k2);
@@ -461,7 +461,7 @@ void fp(struct Arrays *arrays, struct Model *model, struct Relaxation *relaxatio
 		kx2 *= kx2;
 		k = arrays->H*w;
 		for(h = 0; h < arrays->H; h++) {
-			if(h < arrays->H/2) ky = h*dky;
+			if(h <= (arrays->H-1)/2) ky = h*dky;
 			else ky = (h-arrays->H)*dky;
 			k2 = kx2+ky*ky;
 			d2 = (1.0-k2);
